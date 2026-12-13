@@ -1,0 +1,9 @@
+{
+  "autototem.screen.title": "Auto Totem+ Settings",
+  "autototem.screen.enabled": "Enabled",
+  "autototem.screen.enabled.tooltip": "Automatically equip totems to your offhand",
+  "autototem.screen.tickDelay": "Tick Delay",
+  "autototem.screen.tickDelay.tooltip": "How often (in ticks) to check and equip a totem",
+  "key.autototem.toggle": "Toggle Auto Totem",
+  "key.categories.autototem": "Auto Totem+"
+}

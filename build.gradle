@@ -1,0 +1,86 @@
+plugins {
+    id "dev.kikugie.stonecutter"
+    id "net.fabricmc.fabric-loom" version "1.17.+" apply false
+    id "net.fabricmc.fabric-loom-remap" version "1.17.+" apply false
+    id "maven-publish"
+}
+
+if (property("deps.mappings_source") == "unobfuscated") {
+    apply plugin: "net.fabricmc.fabric-loom"
+} else {
+    apply plugin: "net.fabricmc.fabric-loom-remap"
+}
+
+group = "dev.proflare"
+version = "${property("mod.version")}+${stonecutter.current.version}"
+
+repositories {
+    mavenCentral()
+    maven { url "https://maven.fabricmc.net/" }
+    maven { url "https://maven.terraformersmc.com/releases/" }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${property("deps.minecraft")}"
+    if (property("deps.mappings_source") == "unobfuscated") {
+        implementation "net.fabricmc:fabric-loader:${property("deps.loader")}"
+        implementation "net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}"
+        compileOnly "com.terraformersmc:modmenu:${property("deps.modmenu")}"
+        localRuntime "com.terraformersmc:modmenu:${property("deps.modmenu")}"
+    } else {
+        mappings "net.fabricmc:yarn:${property("deps.yarn_mappings")}:v2"
+        modImplementation "net.fabricmc:fabric-loader:${property("deps.loader")}"
+        modImplementation "net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}"
+        modCompileOnly "com.terraformersmc:modmenu:${property("deps.modmenu")}"
+        modLocalRuntime "com.terraformersmc:modmenu:${property("deps.modmenu")}"
+    }
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(property("deps.java") as int)
+    }
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = project.property("deps.java") as int
+}
+
+tasks.named("jar") {
+    archiveBaseName = "auto-totem"
+    archiveVersion = project.version
+}
+
+tasks.named("processResources") {
+    inputs.property "mod_version", project.version
+    inputs.property "minecraft_version", project.property("deps.minecraft")
+    filesMatching("fabric.mod.json") {
+        expand(
+            "mod_version": project.version,
+            "minecraft_version": project.property("deps.minecraft"),
+            "key_module": project.property("deps.key_module")
+        )
+    }
+}
+
+if (stonecutter.current.isActive()) {
+    loom {
+        runConfigs.all {
+            ideConfigGenerated = true
+            runDir "../../run"
+        }
+    }
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+            groupId = project.group
+            artifactId = "auto-totem"
+            version = project.version
+        }
+    }
+}

@@ -1,0 +1,57 @@
+package dev.proflare.autototemplus;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
+
+public class AutoTotemConfig {
+
+    public static boolean enabled = true;
+    public static int tickDelay = 5;
+    public static boolean pauseDuringInventory = true;
+
+    private static final File FILE = new File("config/autototem.json");
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+    public static void load() {
+        try {
+            if (!FILE.exists()) {
+                save();
+                return;
+            }
+            try (FileReader reader = new FileReader(FILE)) {
+                JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+                AutoTotemConfig data = GSON.fromJson(json, AutoTotemConfig.class);
+                if (data != null) {
+                    enabled = data.enabled;
+                    tickDelay = Math.max(0, Math.min(100, data.tickDelay));
+                    if (json.has("pauseDuringInventory")) {
+                        pauseDuringInventory = data.pauseDuringInventory;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    public static void save() {
+        try {
+            FILE.getParentFile().mkdirs();
+            try (FileWriter writer = new FileWriter(FILE)) {
+                AutoTotemConfig snapshot = new AutoTotemConfig();
+                snapshot.enabled = enabled;
+                snapshot.tickDelay = tickDelay;
+                snapshot.pauseDuringInventory = pauseDuringInventory;
+                GSON.toJson(snapshot, writer);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+}
