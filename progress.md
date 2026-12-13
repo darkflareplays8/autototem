@@ -2,9 +2,12 @@
 
 ## Goal
 Single Stonecutter (Gradle) project covering `1.21.0-1.21.9`,
-`1.21.10-1.21.11`, `26.1`, `26.2` (`26.3` disabled — no stable fabric-api
-build exists for it yet, don't re-enable without ProFlare asking). All
-MIT-licensed, built from one shared `src/`.
+`1.21.10-1.21.11`, `26.1`, `26.2`, and now (as of this session) working on
+re-enabling `26.3` — it had its full non-snapshot (stable) release on
+Sep 15, so the old "no stable fabric-api build exists for 26.3 yet" reason
+for keeping it disabled needs re-checking against current fabric-api
+releases, not assumed still true. All MIT-licensed, built from one shared
+`src/`.
 
 Working folder: **`AutoTotem+`** in the w connector (ProFlare renamed it
 from `AutoTotemOut_261_2`). A separate plain `autototem` folder in the same
@@ -12,13 +15,22 @@ connector root is a different git clone (`darkflareplays8/autototem`), not
 this project — don't use it to confirm API shapes, it's an unreliable CFR
 decompile.
 
-## STATUS: PORT DONE. Builds clean AND playtested working on all 4 versions.
+## STATUS: 4-version port done, published to GitHub. Now starting 26.3 support.
 ProFlare confirmed by hand: all 4 (`1.21.0-1.21.9`, `1.21.10-1.21.11`,
 `26.1`, `26.2`) launch and the mod works correctly — totem equip across
 hotbar/inventory/full-hotbar-scratch paths, and the `26.1`/`26.2`
-pause-in-inventory divergence, all confirmed good. No known open items.
-If a new session picks this up, treat it as "stable, ready to publish"
-unless ProFlare says otherwise — don't assume there's unfinished work here.
+pause-in-inventory divergence, all confirmed good.
+
+**This session**: remote `origin` set to
+`https://github.com/darkflareplays8/autototem.git` (this `AutoTotem+`
+working folder, NOT the separate plain `autototem` w-connector folder —
+that one's still just an unrelated CFR-decompile clone, don't confuse the
+two). Added a `.gitignore` (`.gradle/`, `.idea/`, `build/`, `run/`,
+`*.hprof`, `versions/*/build/`, `versions/*/.gradle/` — none of that was
+previously ignored and all of it was untracked junk, including a stray
+heap dump and the full `run/` game directory) before staging. Committed
+everything else ("Full rebuild of internal structure to stonecutter, Icon
+update, Version bump") and ProFlare pushed it himself. Repo is now live.
 
 ## Latest session — package rename to dev.proflare.autototemplus + version bump to 3.0.0
 
@@ -304,6 +316,16 @@ Didn't touch this since it wasn't blocking anything and ProFlare didn't
 ask — worth asking him which file is actually live / cleaning up the
 other if it comes up again.
 
+## Checking all 5 versions at once — use `chiseledBuild`, not bare `gradlew build`
+`gradlew.bat build` / `gradlew.bat compileJava` with no `:version:` prefix does NOT
+run across all 5 Stonecutter subprojects — confirmed by hand (26.3 session):
+running `:26.1:compileJava` only touched 26.1. `stonecutter.gradle` already
+registers the real aggregate task for this: `chiseledBuild` (via
+`stonecutter.registerChiseled(...).ofTask("build")`) — this runs `build`
+across every registered version in one go. Use `gradlew.bat chiseledBuild`
+instead of manually running `:<version>:compileJava`/`:build` one at a time
+when checking that a shared-`src/` edit didn't break another version.
+
 ## IntelliJ / workflow notes (accumulated across sessions)
 - Project needs Gradle JVM set to JDK 21.
 - ProFlare's CPU is an i5-1005G1 (dual-core/4-thread, 10W) — 10+ min cold
@@ -328,7 +350,9 @@ other if it comes up again.
   gradle, mvn, mvnw, mvnw.cmd, cargo`, no shell chaining (`;`, `&&`, `|`,
   backticks, redirects), no `findstr`. Use Gradle's own targeted tasks
   (`dependencyInsight --dependency X`) instead of trying to filter output.
-  `git grep` doesn't work here — this folder is not a git repo.
+  This folder IS now a real git repo (`origin` = `darkflareplays8/autototem`
+  on GitHub, first push done this session) — `git grep` still may not work
+  depending on the connector, hasn't been retested since the repo went live.
 - w connector's local agent disconnects periodically mid-session — not a
   sign of anything wrong, just ask ProFlare to restart it and resume where
   left off.
@@ -340,7 +364,19 @@ other if it comes up again.
   and let him apply it by hand rather than retrying blindly.
 
 ## Next step
-None known. Package is now `dev.proflare.autototemplus`, mod version is
-3.0.0, all 4 versions build clean (ProFlare confirmed). If picking this up
-again: ask ProFlare what he wants next (e.g. publishing the 3.0.0 release,
-or a new feature) rather than assuming there's leftover work from this log.
+**Get `26.3` working.** ProFlare says it had its full non-snapshot
+(stable) release on Sep 15, 2026 — so re-check current fabric-api/loader/
+modmenu Modrinth pages for real stable `26.3`-targeted releases rather
+than assuming the old "no stable fabric-api for 26.3" note is still
+accurate; that note is now stale and was the only reason `26.3` was
+disabled. `settings.gradle` already has the commented-out
+`//version("26.3", "26.3")` line (the exact version string) — ProFlare
+asked to keep that specific line, don't delete it, just uncomment/adapt it.
+Follow the same process used for the other 4 versions: confirm real
+fabric-api/loader/modmenu/yarn pins via actual Modrinth/GitHub/POM
+evidence (not guessed), add a `versions/26.3/gradle.properties`, check
+whether `26.3` sits on the `26.1`-era or `26.2`-era API shape (or something
+new — don't assume either) for the known shape splits (screen access,
+key-binding module name, `EntityLoadData` mixin), build, then `runClient`
+before declaring it done (remember: `build` succeeding did NOT mean
+`runClient` would work, for both 26.1 and 26.2 previously).

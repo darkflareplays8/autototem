@@ -69,7 +69,11 @@ public class AutoTotemMod implements ClientModInitializer {
         //? if >=26 {
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.autototem.toggle",
+                //? if >=26.3 {
+                /*InputConstants.Type.KEYBOARD,
+                *///?} else {
                 InputConstants.Type.KEYSYM,
+                //?}
                 InputConstants.KEY_R,
                 CATEGORY
         ));
