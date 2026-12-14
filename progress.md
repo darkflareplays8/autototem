@@ -15,7 +15,7 @@ connector root is a different git clone (`darkflareplays8/autototem`), not
 this project — don't use it to confirm API shapes, it's an unreliable CFR
 decompile.
 
-## STATUS: 4-version port done, published to GitHub. Now starting 26.3 support.
+## STATUS: 26.4 port IN PROGRESS (not yet confirmed working) — 5-version port (1.21.0-1.21.9, 1.21.10-1.21.11, 26.1, 26.2, 26.3) still the last fully-done/confirmed state, published to GitHub, mod.version 3.0.0.
 ProFlare confirmed by hand: all 4 (`1.21.0-1.21.9`, `1.21.10-1.21.11`,
 `26.1`, `26.2`) launch and the mod works correctly — totem equip across
 hotbar/inventory/full-hotbar-scratch paths, and the `26.1`/`26.2`
@@ -143,7 +143,95 @@ Stonecutter doesn't transform), per-version value differences need to go
 through `gradle.properties` + `build.gradle`'s existing
 `processResources.expand()` mechanism instead.
 
-## Previous session's fixes (confirmed via real builds — compile-time, not runtime)
+## Latest session — 26.3 support added, confirmed working, committed + pushed
+
+Prompted work ("time for 26.3"). Previous session's "Next step" was: re-check
+whether real stable fabric-api/loader/modmenu existed for 26.3 yet (old
+"no stable build" reason was stale), figure out whether 26.3 sits on the
+26.1-era or 26.2-era API shape, add `versions/26.3/gradle.properties`, build,
+then `runClient`.
+
+### Pins used (confirmed via real Modrinth/GitHub/BOM evidence, not guessed)
+- `deps.loader=0.19.5` (0.19.3 is the stated minimum; 0.19.5 is current/
+  recommended, confirmed via multiple real mods' 26.3 changelogs)
+- `deps.fabric_api=0.169.0+26.3` (confirmed real stable "R" release off
+  Modrinth's own version list, not a beta)
+- `deps.modmenu=21.0.0` (ModMenu ships a separate major per 26.x line —
+  18.x=26.1, 20.x=26.2, 21.x=26.3 — confirmed 21.0.0 is the real STABLE
+  release, not the earlier 21.0.0-alpha.1/beta.1 some other mods were
+  still pinned to mid-cycle)
+- `deps.key_module=fabric-key-mapping-api-v1` — confirmed UNCHANGED from
+  26.1/26.2 by fetching the real `fabric-api-bom-0.159.4+26.3.module`
+  manifest directly; the key-binding→key-mapping rename does NOT get a
+  second rename at 26.3.
+- `settings.gradle`: uncommented `version("26.3", "26.3")` (the line
+  ProFlare asked to keep for exactly this).
+
+### API shape found: 26.3 = 26.2 shape, NOT 26.1 shape
+Confirmed via fabricmc's own English docs (default/latest version, i.e.
+`docs.fabricmc.net/develop/...`, not a stale non-English translation) that
+26.3 still uses `client.gui.setScreen()` / `client.gui.screen()` — the
+26.2-era shape — not 26.1's direct `Minecraft.setScreen()`. Caution: the
+zh_cn "latest" translation of the same page was stale and showed the OLD
+26.1 shape — don't trust non-English docs.fabricmc.net pages as current,
+check the English default page. Since the existing code's nested
+`//? if <26.2 { 26.1-shape } else { 26.2-shape }` conditional uses a
+numeric comparator (not an enumerated version list), 26.3 automatically
+fell into the correct `else` (26.2-shape) branch with ZERO source changes
+needed for screen access.
+
+### Bug found + fixed: `InputConstants.Type.KEYSYM` renamed to `KEYBOARD` AT 26.3
+Not caught until a real `:26.3:compileJava` — confirmed via Architectury's
+own 26.3.x docs: "Changed in 26.3 — `InputConstants.Type.KEYSYM` was
+renamed to `InputConstants.Type.KEYBOARD`". This is a split WITHIN the
+`>=26` branch (26.1/26.2 still use `KEYSYM`; only 26.3 uses `KEYBOARD`) —
+same pattern as the existing 26.1/26.2 screen-access split, just one
+version boundary later. Fixed with a nested
+`//? if >=26.3 { KEYBOARD } else { KEYSYM }` inside `AutoTotemMod.java`'s
+`onInitializeClient()` key-mapping registration.
+
+### IMPORTANT — re-confirms the "which project is active" finding (see older note below)
+First attempt at the `KEYBOARD`/`KEYSYM` fix left the `>=26.3` branch's
+text (`KEYBOARD`) literally live/uncommented in shared `src/`. This
+compiled 26.3 fine (non-active, Stitcher transforms it correctly) but
+broke `:26.1:compileJava` — confirmed `26.1` is still the ACTIVE
+subproject (raw/unprocessed compile of whichever literal branch is live),
+NOT 26.2 despite `vcsVersion`/`stonecutter.gradle.kts` disagreement noted
+below. **Fix: flip which branch is literally live to match the ACTIVE
+project's needs** (`KEYSYM` live, `KEYBOARD` commented) — Stitcher still
+correctly transforms the non-active 26.2/26.3 copies regardless of which
+text is literally live. After the flip: `:26.1:compileJava`,
+`:26.2:compileJava`, `:26.3:compileJava` all confirmed BUILD SUCCESSFUL by
+hand. **Lesson reinforced: any shared-`src/` edit that introduces a NEW
+version-specific branch must be checked against whichever project is
+currently active, not assumed safe just because the target version's own
+build passes.**
+
+### Checking all versions at once — use `chiseledBuild`
+Discovered (and now documented further down too): bare `gradlew.bat build`
+or `compileJava` with no `:version:` prefix does NOT run across all 5
+subprojects — it only touches whichever one is active. The real aggregate
+task already registered in `stonecutter.gradle` is `chiseledBuild`
+(`stonecutter.registerChiseled(...).ofTask("build")`) — runs `build`
+across every registered version in one go. Use this instead of manually
+running `:<version>:compileJava`/`:build` per version when sanity-checking
+a shared-`src/` change.
+
+### Final confirmation
+ProFlare confirmed: all builds passed AND the real totem-swap playtest on
+26.3 worked correctly. Committed as `2904e77` ("Add official support for
+26.3!") and pushed to `main` on `darkflareplays8/autototem`
+(4 files: `progress.md`, `settings.gradle`, `AutoTotemMod.java`,
+`versions/26.3/gradle.properties`).
+
+**26.3 is DONE.** The mod now fully supports 5 version lines:
+`1.21.0-1.21.9`, `1.21.10-1.21.11`, `26.1`, `26.2`, `26.3` — all under
+`mod.version=3.0.0` (flows to every subproject as
+`3.0.0+<mc_version>` via the root `gradle.properties`/`build.gradle`
+mechanism already documented below; ProFlare confirmed no separate bump
+needed specifically for 26.3, it's not being treated as its own release).
+
+
 
 ### 1. `26.1` `EntityLoadData` — RESOLVED
 Root cause (from prior session): `fabric-lifecycle-events-v1` mixin-injects
@@ -363,20 +451,189 @@ when checking that a shared-`src/` edit didn't break another version.
   clears it; if it persists, just hand ProFlare the exact new file content
   and let him apply it by hand rather than retrying blindly.
 
-## Next step
-**Get `26.3` working.** ProFlare says it had its full non-snapshot
-(stable) release on Sep 15, 2026 — so re-check current fabric-api/loader/
-modmenu Modrinth pages for real stable `26.3`-targeted releases rather
-than assuming the old "no stable fabric-api for 26.3" note is still
-accurate; that note is now stale and was the only reason `26.3` was
-disabled. `settings.gradle` already has the commented-out
-`//version("26.3", "26.3")` line (the exact version string) — ProFlare
-asked to keep that specific line, don't delete it, just uncomment/adapt it.
-Follow the same process used for the other 4 versions: confirm real
-fabric-api/loader/modmenu/yarn pins via actual Modrinth/GitHub/POM
-evidence (not guessed), add a `versions/26.3/gradle.properties`, check
-whether `26.3` sits on the `26.1`-era or `26.2`-era API shape (or something
-new — don't assume either) for the known shape splits (screen access,
-key-binding module name, `EntityLoadData` mixin), build, then `runClient`
-before declaring it done (remember: `build` succeeding did NOT mean
-`runClient` would work, for both 26.1 and 26.2 previously).
+## Next step (OLD — superseded by 26.4 session below)
+**26.3 is done — 5/5 versions ported, built, playtested, committed and
+pushed.** No outstanding task was specified at session end; ask ProFlare
+what's next (candidates already noted elsewhere in this file, not acted
+on without his say-so): the stray `stonecutter.gradle` (active "26.2")
+vs `stonecutter.gradle.kts` (active "26.1") conflict is still unresolved
+and worth asking about if it comes up again; otherwise this was a
+"prompted work" session (26.3 support), not a bugfix sweep, so there's no
+default next bugfix to chase.
+
+## Latest session — 26.4 support, started ("which 26.4 should we do?"), NOT YET CONFIRMED BUILDING
+
+Prompted work ("Next Step, is 26.4 support, which 26.4 shud we do?").
+Decided: target **26.4 stable** (full non-snapshot release, shipped
+Dec 8, 2026 — "Deep Freeze"), same pattern as every prior version: wait
+for stable, don't port against a snapshot.
+
+### Pins used (confirmed via real Maven/GitHub/Modrinth evidence)
+- `deps.loader=0.20.1` — confirmed as current stable loader per Fabric's
+  own 26.4 blog post (`fabricmc.net/2026/12/08/264.html`).
+- `deps.fabric_api=0.169.3+26.4` — confirmed via real
+  `maven.fabricmc.net/.../fabric-api-bom/0.169.3+26.4/` listing, built
+  Dec 9 (day after 26.4 went stable) — the earlier `0.167.x`/`0.168.x`
+  builds found in search were pre-release/snapshot-era, not used.
+- `deps.modmenu=22.0.0-rc.1` — **ModMenu's 26.4 major (22.x) has NOT
+  shipped a real stable release yet** — confirmed directly from ProFlare's
+  own screenshot of ModMenu's live Modrinth versions page: the newest/only
+  26.4-tagged entry is `22.0.0-rc.1`, explicitly labeled **Beta** by
+  Modrinth itself (not Release). Per ProFlare's call: **the AutoTotem+
+  26.4 release on Modrinth should ALSO be marked Beta**, not Release,
+  until ModMenu ships a real stable `22.0.0` — at which point this is a
+  simple pin bump + reclassify to Release, same pattern as the 26.1
+  modmenu-pin fix earlier.
+- `deps.key_module=fabric-key-mapping-api-v1` — unchanged, same as
+  26.1-26.3 (not re-verified against a fresh BOM this session — worth
+  double-checking before final release, same as every other version's
+  pin was confirmed from a real BOM fetch, not assumed).
+- `settings.gradle`: added `version("26.4", "26.4")`.
+- New `versions/26.4/gradle.properties` created, same shape as 26.3's
+  (`deps.java=25`, unobfuscated mappings).
+
+### API shape change found: `Screen.extractRenderState(...)` signature trimmed AT 26.4
+Not caught until a real `:26.4:compileJava` (via `chiseledBuild`).
+Old signature (26.1–26.3): `extractRenderState(GuiGraphicsExtractor,
+int mouseX, int mouseY, float delta)`. New 26.4 signature: just
+`extractRenderState(GuiGraphicsExtractor)` — `mouseX`/`mouseY`/`delta`
+dropped entirely, not relocated onto the extractor object. Confirmed
+`mouseX`/`mouseY`/`delta` were NEVER actually used inside this project's
+override body (only passed straight through to `super`, and
+`renderLabels(graphics)` only touches `graphics`) — so this was a clean
+signature trim, not a "where did the data go" hunt.
+
+**Fix**: nested `//? if >=26 { //? if >=26.4 { <new 1-arg> } else {
+<old 4-arg> } } else { <pre-26 render(...)> }` in
+`AutoTotemConfigScreen.java` — mirrors the exact nested-condition
+structure already proven working for `closeToParent()`'s `<26.2` split
+in the same file. Did NOT use `else if` chain syntax — not confirmed
+supported by Stonecutter/Stitcher anywhere in this project, and nesting
+is the pattern already proven to work here.
+**NOT YET RE-CONFIRMED via a fresh `chiseledBuild`** after this fix (see
+"still open" below) — the fix itself should be correct based on the
+compile-error evidence, but hasn't been re-verified end to end yet.
+
+### Toolchain bumps required for 26.4 — THESE WERE NOT OPTIONAL, each caused its own real build failure
+26.4 needs a genuinely newer Loom than every prior version did. This
+cascaded through 3 separate real failures, each confirmed by hand before
+moving to the next — none of these were guessed preemptively:
+1. **Loom plugin version**: was pinned once, shared across every
+   subproject (`"net.fabricmc.fabric-loom" version "1.17.+"` in the root
+   `build.gradle` — a Gradle `plugins {}` block can't be conditioned
+   per-subproject with Stonecutter `//?` comments, so this is a hard
+   shared pin). `1.17.+` doesn't understand 26.4's version-manifest
+   format at all — real error was
+   `NumberFormatException: For input string: "3-mojang"` configuring
+   `:26.4` specifically. **Fix**: bumped to `"1.19.+"` for both
+   `net.fabricmc.fabric-loom` and `net.fabricmc.fabric-loom-remap`.
+   Confirmed via the Fabric 26.4 blog post that Loom 1.19 is the new
+   general-recommended version (not something exclusive to 26.4) — and
+   confirmed by a full `chiseledBuild` that this bump did NOT regress any
+   of the other 5 already-working versions.
+2. **Gradle wrapper version**: Loom 1.19.7 (the resolved `1.19.+`)
+   requires Gradle ≥9.8.0; project was on `9.5.1`. Real error:
+   `Plugin net.fabricmc:fabric-loom:1.19.7 requires at least Gradle
+   9.8.0. This build uses Gradle 9.5.1.` **Fix**: bumped
+   `gradle/wrapper/gradle-wrapper.properties` →
+   `gradle-9.8.0-bin.zip`.
+3. **JVM running Gradle itself** (separate from the `deps.java`
+   toolchain Gradle manages per-subproject): Loom 1.19.7 needs Gradle's
+   OWN runtime to be Java 25+; IntelliJ's Gradle JVM was set to 21. Real
+   error: `Dependency requires at least JVM runtime version 25. This
+   build uses a Java 21 JVM.` **Fix (ProFlare, IDE-local, not a repo
+   file)**: IntelliJ Settings → Build Tools → Gradle → Gradle JVM → set
+   to a JDK 25 install (`C:\Program Files\Java\jdk-25` on his machine).
+   Also needed for plain-terminal `gradlew.bat` invocations specifically
+   (terminal doesn't inherit IntelliJ's Gradle JVM setting) — worked
+   around per-invocation with
+   `-Dorg.gradle.java.home="C:\Program Files\Java\jdk-25"` rather than
+   changing his system `JAVA_HOME` permanently.
+
+After all 3 bumps: full `chiseledBuild` configured successfully across
+all 6 subprojects (no more manifest-parse errors) — this confirmed the
+toolchain chain itself was fixed, separately from the `chiseledBuild`
+task-resolution problem below which surfaced only after this.
+
+### STILL OPEN — `chiseledBuild` task resolution broke, root-caused, fix applied but NOT YET RE-CONFIRMED
+After the toolchain bumps above, running `chiseledBuild` hit
+`Task 'chiseledBuild' not found in root project 'autototem' and its
+subprojects` — this is the SAME stray-file conflict already flagged
+(unresolved) at the end of the 26.3 session below: **both
+`stonecutter.gradle` (Groovy, `active "26.2"`, has the real
+`chiseledBuild` registration) and `stonecutter.gradle.kts` (Kotlin,
+`active "26.1"`, NO task registration at all) existed side by side.**
+
+Root-caused across several real attempts, not guessed:
+- First assumed Gradle was silently preferring `.kts` and ignoring
+  `.gradle` entirely (would explain why `.gradle`'s task registration
+  never actually ran before this session) — deleted `.kts`.
+- That surfaced a NEW real error on the (now sole) `.gradle` file:
+  `Could not get unknown property 'active' for root project 'autototem'`
+  at its `stonecutter active "26.2"` line — confirmed via real working
+  examples elsewhere (official Stonecutter-generated files, both Groovy
+  AND Kotlin, using this exact `stonecutter active "<ver>"` command-chain
+  syntax) that this syntax itself is correct and not the problem — so
+  the actual issue is that the `stonecutter` extension isn't resolving
+  on root project when THIS specific file is the one being evaluated,
+  for a reason not fully root-caused (tried disabling
+  `org.gradle.configureondemand=true` in `gradle.properties` as a
+  hypothesis — incubating feature, can reorder multi-project
+  configuration — **this did NOT fix it**, so configureondemand is ruled
+  out as the cause, left removed anyway since it's marked incubating and
+  wasn't helping).
+- **Given up trying to make the Groovy file work and switched strategy**:
+  since the ORIGINAL `.kts` file (before deletion) got further than the
+  `.gradle` file ever did on its own — it only failed on the missing
+  task, never on `active` — recreated `.kts` as the (only) root script,
+  keeping its proven-working `active "26.2"` line (fixed from the stale
+  `"26.1"` it had) and ADDING the missing `registerChiseled`/
+  `chiseledBuild` task block (which only ever existed in the now-deleted
+  `.gradle` file). Deleted the Groovy `stonecutter.gradle` entirely.
+
+**This fix has NOT yet been re-confirmed by an actual successful
+`chiseledBuild` run** — ProFlare said "BigExit" immediately after this
+change was applied, before the rebuild command was re-run. **This is the
+literal next step, first thing next session** (see below).
+
+### Files touched this session (26.4 work, cumulative)
+- `versions/26.4/gradle.properties` — new file (pins above)
+- `settings.gradle` — added `version("26.4", "26.4")`
+- `build.gradle` — `fabric-loom`/`fabric-loom-remap` version
+  `"1.17.+"` → `"1.19.+"`
+- `gradle/wrapper/gradle-wrapper.properties` — `9.5.1` → `9.8.0`
+- `gradle.properties` (root) — removed `org.gradle.configureondemand=true`
+  (ruled out as the `chiseledBuild` fix, left removed anyway per
+  incubating-feature caution)
+- `screen/AutoTotemConfigScreen.java` — nested `>=26.4` split for
+  `extractRenderState(...)`/`render(...)`
+- `stonecutter.gradle` — **DELETED** (was the Groovy root script; its
+  task registration got moved into `.kts` instead)
+- `stonecutter.gradle.kts` — rewritten: `active "26.1"` → `active "26.2"`
+  (matching the Groovy file's version, which is presumably the actually-
+  intended one, though this was never explicitly confirmed with
+  ProFlare — worth a quick sanity check if `26.2` turns out wrong), plus
+  added the `registerChiseled`/`chiseledBuild` task block that was
+  previously only in the deleted `.gradle` file.
+
+## Next step — IMMEDIATE, pick up here first
+1. **Re-run `chiseledBuild`** (`gradlew.bat --stop` then
+   `gradlew.bat -Dorg.gradle.java.home="C:\Program Files\Java\jdk-25"
+   chiseledBuild`) — confirm the `stonecutter.gradle.kts`-only fix
+   actually resolves both the `active` property error AND successfully
+   finds/runs the `chiseledBuild` task this time. This is a genuine
+   unknown, not a formality — the previous fix attempt (deleting `.kts`,
+   keeping `.gradle`) looked equally plausible and turned out wrong.
+2. If `chiseledBuild` succeeds: `:26.4:runClient` specifically — compile
+   success has been wrong before (26.3's `extractRenderState`-equivalent
+   bugs are always runtime/compile surprises, not assumptions), and the
+   `extractRenderState` fix in particular needs real in-game confirmation
+   that labels/keybind text still render correctly in the config screen
+   under the new 1-arg signature.
+3. Double-check `deps.key_module` for 26.4 against a fresh BOM fetch (not
+   re-verified this session, just carried over from 26.3 — every other
+   pin this session WAS freshly confirmed, this one wasn't).
+4. Once playtest-confirmed: mark the Modrinth 26.4 release as **Beta**
+   (per ProFlare's call, since `modmenu 22.0.0-rc.1` is itself still
+   Beta/pre-release on Modrinth) — reclassify to Release later once
+   ModMenu ships real stable `22.0.0` and the pin gets bumped.

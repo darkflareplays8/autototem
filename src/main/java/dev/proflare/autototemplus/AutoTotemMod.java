@@ -127,10 +127,10 @@ public class AutoTotemMod implements ClientModInitializer {
             //? if >=26 {
             if (client.player.getInventory().getItem(Inventory.SLOT_OFFHAND).is(Items.TOTEM_OF_UNDYING)) return;
             //? if <26.2 {
-            if (AutoTotemConfig.pauseDuringInventory && client.screen instanceof InventoryScreen) return;
-            //?} else {
-            /*if (AutoTotemConfig.pauseDuringInventory && client.gui.screen() instanceof InventoryScreen) return;
-            *///?}
+            /*if (AutoTotemConfig.pauseDuringInventory && client.screen instanceof InventoryScreen) return;
+            *///?} else {
+            if (AutoTotemConfig.pauseDuringInventory && client.gui.screen() instanceof InventoryScreen) return;
+            //?}
             //?} else {
             /*if (client.player.getInventory().getStack(PlayerInventory.OFF_HAND_SLOT).isOf(Items.TOTEM_OF_UNDYING)) return;
             if (AutoTotemConfig.pauseDuringInventory && client.currentScreen instanceof InventoryScreen) return;

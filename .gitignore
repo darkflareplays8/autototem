@@ -5,3 +5,4 @@ run/
 *.hprof
 versions/*/build/
 versions/*/.gradle/
+progress.md

@@ -167,21 +167,29 @@ public class AutoTotemConfigScreen extends Screen {
     private void closeToParent() {
         //? if >=26 {
         //? if <26.2 {
-        this.minecraft.setScreen(parent);
-        //?} else {
-        /*this.minecraft.gui.setScreen(parent);
-        *///?}
+        /*this.minecraft.setScreen(parent);
+        *///?} else {
+        this.minecraft.gui.setScreen(parent);
+        //?}
         //?} else {
         /*this.client.setScreen(parent);
         *///?}
     }
 
     //? if >=26 {
+    //? if >=26.4 {
+    /*@Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+        renderLabels(graphics);
+    }
+    *///?} else {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         renderLabels(graphics);
     }
+    //?}
     //?} else {
     /*@Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
