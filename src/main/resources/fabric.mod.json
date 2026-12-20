@@ -3,7 +3,7 @@
   "id": "autototem",
   "version": "${mod_version}",
   "name": "Auto Totem+",
-  "description": "Automatically equips totems to the offhand",
+  "description": "Automatically equips totems to the offhand. Uses FastStats to collect pseudonymous usage stats and crash reports (no personal/identifying info) - can be disabled in the config.",
   "authors": ["ProfessionalFlare"],
 
   "license": "MIT",
@@ -19,6 +19,10 @@
       "dev.proflare.autototemplus.AutoTotemModMenuEntry"
     ]
   },
+
+  "mixins": [
+    "autototemplus.mixins.json"
+  ],
 
   "depends": {
     "minecraft": "${minecraft_version}",

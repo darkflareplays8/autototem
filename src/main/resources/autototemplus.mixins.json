@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.proflare.autototemplus.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "TotemPopMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

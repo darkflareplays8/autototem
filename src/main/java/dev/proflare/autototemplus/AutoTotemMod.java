@@ -33,9 +33,17 @@ import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 *///?}
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import dev.faststats.ErrorTracker;
+import dev.faststats.FastStatsContext;
+import dev.faststats.Metrics;
+import dev.faststats.fabric.FastStatsFabric;
 
 public class AutoTotemMod implements ClientModInitializer {
+
+    public static final ErrorTracker ERROR_TRACKER = ErrorTracker.contextAware();
+    private static FastStatsContext faststatsContext;
 
     //? if >=26 {
     public static KeyMapping toggleKey;
@@ -50,6 +58,7 @@ public class AutoTotemMod implements ClientModInitializer {
     *///?}
 
     private int tickCounter = 0;
+    public static boolean totemPopDetected = false;
 
     //? if >=26 {
     private enum Phase { IDLE, SWAP_IN_1, SWAP_IN_2, EQUIP, SWAP_BACK_1, SWAP_BACK_2, RESTORE_HOTBAR }
@@ -65,6 +74,19 @@ public class AutoTotemMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         AutoTotemConfig.load();
+
+        if (AutoTotemConfig.telemetryEnabled) {
+            faststatsContext = FastStatsFabric.builder("autototem")
+                    .errorTrackerService(ERROR_TRACKER)
+                    .metrics(Metrics.Factory::create)
+                    .build();
+
+            ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+                if (faststatsContext != null) {
+                    faststatsContext.shutdown();
+                }
+            });
+        }
 
         //? if >=26 {
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -121,19 +143,28 @@ public class AutoTotemMod implements ClientModInitializer {
             if (!AutoTotemConfig.enabled) return;
 
             tickCounter++;
-            if (tickCounter < AutoTotemConfig.tickDelay) return;
-            tickCounter = 0;
+            if (AutoTotemConfig.onDemandSwap) {
+                if (!totemPopDetected) return;
+                totemPopDetected = false;
+            } else {
+                if (tickCounter < AutoTotemConfig.tickDelay) return;
+                tickCounter = 0;
+
+                //? if >=26 {
+                if (client.player.getInventory().getItem(Inventory.SLOT_OFFHAND).is(Items.TOTEM_OF_UNDYING)) return;
+                //?} else {
+                /*if (client.player.getInventory().getStack(PlayerInventory.OFF_HAND_SLOT).isOf(Items.TOTEM_OF_UNDYING)) return;
+                *///?}
+            }
 
             //? if >=26 {
-            if (client.player.getInventory().getItem(Inventory.SLOT_OFFHAND).is(Items.TOTEM_OF_UNDYING)) return;
             //? if <26.2 {
             /*if (AutoTotemConfig.pauseDuringInventory && client.screen instanceof InventoryScreen) return;
             *///?} else {
             if (AutoTotemConfig.pauseDuringInventory && client.gui.screen() instanceof InventoryScreen) return;
             //?}
             //?} else {
-            /*if (client.player.getInventory().getStack(PlayerInventory.OFF_HAND_SLOT).isOf(Items.TOTEM_OF_UNDYING)) return;
-            if (AutoTotemConfig.pauseDuringInventory && client.currentScreen instanceof InventoryScreen) return;
+            /*if (AutoTotemConfig.pauseDuringInventory && client.currentScreen instanceof InventoryScreen) return;
             *///?}
 
             beginEquip(client);
@@ -151,7 +182,9 @@ public class AutoTotemMod implements ClientModInitializer {
                 break;
             }
         }
-        if (foundSlot == -1) return;
+        if (foundSlot == -1) {
+            return;
+        }
 
         totemSlot = foundSlot;
         originalHotbarSlot = inv.getSelectedSlot();
@@ -214,6 +247,7 @@ public class AutoTotemMod implements ClientModInitializer {
             }
             case SWAP_BACK_2 -> {
                 sendPickupClick(client, totemSlot);
+                sendPickupClick(client, targetHotbarSlot);
                 sendSetCarried(client, targetHotbarSlot);
                 phase = Phase.RESTORE_HOTBAR;
             }
@@ -268,7 +302,9 @@ public class AutoTotemMod implements ClientModInitializer {
                 break;
             }
         }
-        if (foundSlot == -1) return;
+        if (foundSlot == -1) {
+            return;
+        }
 
         int totemContainerSlot = inventoryToContainerSlot(foundSlot);
         int offhandContainerSlot = inventoryToContainerSlot(PlayerInventory.OFF_HAND_SLOT);

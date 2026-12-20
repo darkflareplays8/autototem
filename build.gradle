@@ -18,6 +18,7 @@ repositories {
     mavenCentral()
     maven { url "https://maven.fabricmc.net/" }
     maven { url "https://maven.terraformersmc.com/releases/" }
+    maven { url "https://repo.faststats.dev/releases" }
 }
 
 dependencies {
@@ -27,12 +28,16 @@ dependencies {
         implementation "net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}"
         compileOnly "com.terraformersmc:modmenu:${property("deps.modmenu")}"
         localRuntime "com.terraformersmc:modmenu:${property("deps.modmenu")}"
+        implementation "dev.faststats.metrics:fabric:0.33.1+mc${property("deps.minecraft")}"
+        include "dev.faststats.metrics:fabric:0.33.1+mc${property("deps.minecraft")}"
     } else {
         mappings "net.fabricmc:yarn:${property("deps.yarn_mappings")}:v2"
         modImplementation "net.fabricmc:fabric-loader:${property("deps.loader")}"
         modImplementation "net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}"
         modCompileOnly "com.terraformersmc:modmenu:${property("deps.modmenu")}"
         modLocalRuntime "com.terraformersmc:modmenu:${property("deps.modmenu")}"
+        modImplementation "dev.faststats.metrics:fabric:0.33.1+mc${property("deps.minecraft")}"
+        include "dev.faststats.metrics:fabric:0.33.1+mc${property("deps.minecraft")}"
     }
 }
 
@@ -49,8 +54,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named("jar") {
-    archiveBaseName = "auto-totem"
-    archiveVersion = project.version
+    archiveBaseName = "AutoTotem+"
+    archiveVersion = "${stonecutter.current.version} ${project.property("mod.version")}"
 }
 
 tasks.named("processResources") {
@@ -62,6 +67,22 @@ tasks.named("processResources") {
             "minecraft_version": project.property("deps.minecraft"),
             "key_module": project.property("deps.key_module")
         )
+    }
+}
+
+def faststatsToken = providers.environmentVariable("FASTSTATS_TOKEN")
+        .orElse(providers.gradleProperty("faststats.token"))
+        .orElse(providers.fileContents(rootProject.layout.projectDirectory.file("faststats.token")).asText.map { it.trim() })
+        .orElse("")
+
+tasks.named("processResources") {
+    def token = faststatsToken
+    inputs.property "faststatsToken", token
+
+    doLast {
+        def file = new File(destinationDir, "META-INF/faststats/autototem.token")
+        file.parentFile.mkdirs()
+        file.text = token.get()
     }
 }
 

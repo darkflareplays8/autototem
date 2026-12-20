@@ -14,11 +14,14 @@ public class AutoTotemConfig {
     public static boolean enabled = true;
     public static int tickDelay = 5;
     public static boolean pauseDuringInventory = true;
+    public static boolean onDemandSwap = true;
+    public static boolean telemetryEnabled = true;
 
     private static final File FILE = new File("config/autototem.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public static void load() {
+        boolean needsMigrationSave = false;
         try {
             if (!FILE.exists()) {
                 save();
@@ -33,10 +36,25 @@ public class AutoTotemConfig {
                     if (json.has("pauseDuringInventory")) {
                         pauseDuringInventory = data.pauseDuringInventory;
                     }
+                    if (json.has("onDemandSwap")) {
+                        onDemandSwap = data.onDemandSwap;
+                    } else {
+                        onDemandSwap = false;
+                        needsMigrationSave = true;
+                    }
+                    if (json.has("telemetryEnabled")) {
+                        telemetryEnabled = data.telemetryEnabled;
+                    } else {
+                        telemetryEnabled = true;
+                        needsMigrationSave = true;
+                    }
                 }
             }
         } catch (Exception e) {
             e.printStackTrace();
+        }
+        if (needsMigrationSave) {
+            save();
         }
     }
 
@@ -48,6 +66,8 @@ public class AutoTotemConfig {
                 snapshot.enabled = enabled;
                 snapshot.tickDelay = tickDelay;
                 snapshot.pauseDuringInventory = pauseDuringInventory;
+                snapshot.onDemandSwap = onDemandSwap;
+                snapshot.telemetryEnabled = telemetryEnabled;
                 GSON.toJson(snapshot, writer);
             }
         } catch (Exception e) {

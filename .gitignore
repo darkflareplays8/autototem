@@ -6,3 +6,5 @@ run/
 versions/*/build/
 versions/*/.gradle/
 progress.md
+faststats.token
+progress-bigexit-handoff.md
