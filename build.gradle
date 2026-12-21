@@ -53,9 +53,20 @@ tasks.withType(JavaCompile).configureEach {
     options.release = project.property("deps.java") as int
 }
 
-tasks.named("jar") {
-    archiveBaseName = "AutoTotem+"
-    archiveVersion = "${stonecutter.current.version} ${project.property("mod.version")}"
+// Output names: "AutoTotem+ {version range} {mod version}.jar"
+// archiveFileName is set directly because Gradle would otherwise join base name and version with a hyphen.
+def outputName = "AutoTotem+ ${stonecutter.current.version} ${project.property("mod.version")}"
+
+if (property("deps.mappings_source") == "unobfuscated") {
+    tasks.named("jar") { archiveFileName = "${outputName}.jar" }
+    tasks.named("sourcesJar") { archiveFileName = "${outputName}-sources.jar" }
+} else {
+    // Remapped builds: the final jars come from remapJar / remapSourcesJar (build/libs).
+    // The dev jars (build/devlibs) get their own names so they don't clash.
+    tasks.named("jar") { archiveFileName = "${outputName}-dev.jar" }
+    tasks.named("sourcesJar") { archiveFileName = "${outputName}-dev-sources.jar" }
+    tasks.named("remapJar") { archiveFileName = "${outputName}.jar" }
+    tasks.named("remapSourcesJar") { archiveFileName = "${outputName}-sources.jar" }
 }
 
 tasks.named("processResources") {

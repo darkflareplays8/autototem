@@ -37,12 +37,23 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import dev.faststats.ErrorTracker;
 import dev.faststats.FastStatsContext;
-import dev.faststats.Metrics;
+import dev.faststats.data.Metric;
 import dev.faststats.fabric.FastStatsFabric;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class AutoTotemMod implements ClientModInitializer {
 
-    public static final ErrorTracker ERROR_TRACKER = ErrorTracker.contextAware();
+    public static final ErrorTracker ERROR_TRACKER = ErrorTracker.contextAware()
+            .addExclusionRule((thread, error) -> {
+                for (StackTraceElement element : error.getStackTrace()) {
+                    if (element.getClassName().startsWith("dev.proflare.autototemplus")) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+    private static final AtomicInteger TOTEM_SWAPS = new AtomicInteger();
     private static FastStatsContext faststatsContext;
 
     //? if >=26 {
@@ -60,6 +71,16 @@ public class AutoTotemMod implements ClientModInitializer {
     private int tickCounter = 0;
     public static boolean totemPopDetected = false;
 
+    private static <T> Callable<T> reported(String id, Callable<T> source) {
+        return () -> {
+            T value = source.call();
+            if (value == null) {
+                ERROR_TRACKER.trackError("Metric returned null: " + id);
+            }
+            return value;
+        };
+    }
+
     //? if >=26 {
     private enum Phase { IDLE, SWAP_IN_1, SWAP_IN_2, EQUIP, SWAP_BACK_1, SWAP_BACK_2, RESTORE_HOTBAR }
 
@@ -74,11 +95,23 @@ public class AutoTotemMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         AutoTotemConfig.load();
+        AutoTotemConfig.CONFIG_SAVES.set(0);
 
         if (AutoTotemConfig.telemetryEnabled) {
             faststatsContext = FastStatsFabric.builder("autototem")
                     .errorTrackerService(ERROR_TRACKER)
-                    .metrics(Metrics.Factory::create)
+                    .metrics(factory -> factory
+                            .addMetric(Metric.number("totem_swaps", reported("totem_swaps", TOTEM_SWAPS::get)))
+                            .addMetric(Metric.number("config_saves", reported("config_saves", AutoTotemConfig.CONFIG_SAVES::get)))
+                            .addMetric(Metric.bool("cfg_enabled", reported("cfg_enabled", () -> AutoTotemConfig.enabled)))
+                            .addMetric(Metric.bool("cfg_on_demand_swap", reported("cfg_on_demand_swap", () -> AutoTotemConfig.onDemandSwap)))
+                            .addMetric(Metric.bool("cfg_pause_in_inventory", reported("cfg_pause_in_inventory", () -> AutoTotemConfig.pauseDuringInventory)))
+                            .addMetric(Metric.number("cfg_tick_delay", reported("cfg_tick_delay", () -> AutoTotemConfig.tickDelay)))
+                            .onFlush(() -> {
+                                TOTEM_SWAPS.set(0);
+                                AutoTotemConfig.CONFIG_SAVES.set(0);
+                            })
+                            .create())
                     .build();
 
             ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -145,7 +178,6 @@ public class AutoTotemMod implements ClientModInitializer {
             tickCounter++;
             if (AutoTotemConfig.onDemandSwap) {
                 if (!totemPopDetected) return;
-                totemPopDetected = false;
             } else {
                 if (tickCounter < AutoTotemConfig.tickDelay) return;
                 tickCounter = 0;
@@ -167,6 +199,7 @@ public class AutoTotemMod implements ClientModInitializer {
             /*if (AutoTotemConfig.pauseDuringInventory && client.currentScreen instanceof InventoryScreen) return;
             *///?}
 
+            totemPopDetected = false;
             beginEquip(client);
         });
     }
@@ -186,6 +219,7 @@ public class AutoTotemMod implements ClientModInitializer {
             return;
         }
 
+        TOTEM_SWAPS.incrementAndGet();
         totemSlot = foundSlot;
         originalHotbarSlot = inv.getSelectedSlot();
 
@@ -306,6 +340,7 @@ public class AutoTotemMod implements ClientModInitializer {
             return;
         }
 
+        TOTEM_SWAPS.incrementAndGet();
         int totemContainerSlot = inventoryToContainerSlot(foundSlot);
         int offhandContainerSlot = inventoryToContainerSlot(PlayerInventory.OFF_HAND_SLOT);
 

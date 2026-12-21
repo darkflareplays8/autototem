@@ -8,8 +8,11 @@ import com.google.gson.JsonParser;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class AutoTotemConfig {
+
+    public static final AtomicInteger CONFIG_SAVES = new AtomicInteger();
 
     public static boolean enabled = true;
     public static int tickDelay = 5;
@@ -59,6 +62,7 @@ public class AutoTotemConfig {
     }
 
     public static void save() {
+        CONFIG_SAVES.incrementAndGet();
         try {
             FILE.getParentFile().mkdirs();
             try (FileWriter writer = new FileWriter(FILE)) {
