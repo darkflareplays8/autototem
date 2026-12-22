@@ -3,6 +3,7 @@ plugins {
     id "net.fabricmc.fabric-loom" version "1.19.+" apply false
     id "net.fabricmc.fabric-loom-remap" version "1.19.+" apply false
     id "maven-publish"
+    id "com.modrinth.minotaur" version "2.10.0"
 }
 
 if (property("deps.mappings_source") == "unobfuscated") {
@@ -113,6 +114,45 @@ publishing {
             groupId = project.group
             artifactId = "auto-totem"
             version = project.version
+        }
+    }
+}
+
+if (project != rootProject) {
+    def releaseInfo = [
+            "1.21.0-1.21.9"  : [range: "1.21.0-9", versions: ["1.21"] + (1..9).collect { "1.21.${it}" }],
+            "1.21.10-1.21.11": [range: "1.21.10-11", versions: ["1.21.10", "1.21.11"]],
+            "26.1"           : [range: "26.1.x", versions: ["26.1", "26.1.1", "26.1.2"]],
+            "26.2"           : [range: "26.2", versions: ["26.2"]],
+            "26.3"           : [range: "26.3", versions: ["26.3"]],
+            "26.4"           : [range: "26.4", versions: ["26.4", "26.4.1"]]
+    ]
+    def info = releaseInfo[stonecutter.current.project]
+    def modVersion = property("mod.version")
+    def versionLabel = "${modVersion}+${info.range}"
+
+    modrinth {
+        token = providers.environmentVariable("MODRINTH_TOKEN")
+                .orElse(providers.gradleProperty("modrinth.token"))
+                .orElse(providers.fileContents(rootProject.layout.projectDirectory.file("modrinth.token")).asText.map { it.trim() })
+                .orElse("")
+        projectId = "uWKQfxMw"
+        versionNumber = versionLabel
+        versionName = "Auto Totem+ ${versionLabel}"
+        changelog = rootProject.file("changelog.md").text
+        versionType = "release"
+        environment = "client_only"
+        detectLoaders = false
+        loaders = ["fabric"]
+        gameVersions = info.versions
+        uploadFile = property("deps.mappings_source") == "unobfuscated" ? tasks.named("jar") : tasks.named("remapJar")
+        debugMode = providers.gradleProperty("modrinth.debug")
+                .orElse(providers.environmentVariable("MODRINTH_DEBUG"))
+                .map { it.toBoolean() }
+                .orElse(false)
+        dependencies {
+            required.project "fabric-api"
+            optional.project "modmenu"
         }
     }
 }

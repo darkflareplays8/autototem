@@ -7,4 +7,5 @@ versions/*/build/
 versions/*/.gradle/
 progress.md
 faststats.token
+modrinth.token
 progress-bigexit-handoff.md
