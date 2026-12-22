@@ -24,55 +24,57 @@ public class AutoTotemConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public static void load() {
-        boolean needsMigrationSave = false;
-        try {
-            if (!FILE.exists()) {
-                save();
-                return;
+        if (!FILE.exists()) {
+            write();
+            return;
+        }
+        boolean incomplete = false;
+        try (FileReader reader = new FileReader(FILE)) {
+            JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+            if (json.has("enabled")) {
+                enabled = json.get("enabled").getAsBoolean();
             }
-            try (FileReader reader = new FileReader(FILE)) {
-                JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
-                AutoTotemConfig data = GSON.fromJson(json, AutoTotemConfig.class);
-                if (data != null) {
-                    enabled = data.enabled;
-                    tickDelay = Math.max(0, Math.min(100, data.tickDelay));
-                    if (json.has("pauseDuringInventory")) {
-                        pauseDuringInventory = data.pauseDuringInventory;
-                    }
-                    if (json.has("onDemandSwap")) {
-                        onDemandSwap = data.onDemandSwap;
-                    } else {
-                        onDemandSwap = false;
-                        needsMigrationSave = true;
-                    }
-                    if (json.has("telemetryEnabled")) {
-                        telemetryEnabled = data.telemetryEnabled;
-                    } else {
-                        telemetryEnabled = true;
-                        needsMigrationSave = true;
-                    }
-                }
+            if (json.has("tickDelay")) {
+                tickDelay = Math.max(0, Math.min(100, json.get("tickDelay").getAsInt()));
             }
+            if (json.has("pauseDuringInventory")) {
+                pauseDuringInventory = json.get("pauseDuringInventory").getAsBoolean();
+            }
+            if (json.has("onDemandSwap")) {
+                onDemandSwap = json.get("onDemandSwap").getAsBoolean();
+            }
+            if (json.has("telemetryEnabled")) {
+                telemetryEnabled = json.get("telemetryEnabled").getAsBoolean();
+            }
+            incomplete = !json.keySet().containsAll(toJson().keySet());
         } catch (Exception e) {
             e.printStackTrace();
         }
-        if (needsMigrationSave) {
-            save();
+        if (incomplete) {
+            write();
         }
     }
 
     public static void save() {
         CONFIG_SAVES.incrementAndGet();
+        write();
+    }
+
+    private static JsonObject toJson() {
+        JsonObject json = new JsonObject();
+        json.addProperty("enabled", enabled);
+        json.addProperty("tickDelay", tickDelay);
+        json.addProperty("pauseDuringInventory", pauseDuringInventory);
+        json.addProperty("onDemandSwap", onDemandSwap);
+        json.addProperty("telemetryEnabled", telemetryEnabled);
+        return json;
+    }
+
+    private static void write() {
         try {
             FILE.getParentFile().mkdirs();
             try (FileWriter writer = new FileWriter(FILE)) {
-                AutoTotemConfig snapshot = new AutoTotemConfig();
-                snapshot.enabled = enabled;
-                snapshot.tickDelay = tickDelay;
-                snapshot.pauseDuringInventory = pauseDuringInventory;
-                snapshot.onDemandSwap = onDemandSwap;
-                snapshot.telemetryEnabled = telemetryEnabled;
-                GSON.toJson(snapshot, writer);
+                GSON.toJson(toJson(), writer);
             }
         } catch (Exception e) {
             e.printStackTrace();
