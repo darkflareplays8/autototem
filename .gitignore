@@ -3,6 +3,8 @@
 build/
 run/
 *.hprof
+hs_err_pid*.log
+replay_pid*.log
 versions/*/build/
 versions/*/.gradle/
 progress.md
